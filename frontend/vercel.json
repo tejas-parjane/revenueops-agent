@@ -7,10 +7,5 @@
       "source": "/api/:path*",
       "destination": "https://revenueops-api-8iwn.onrender.com/api/:path*"
     }
-  ],
-  "functions": {
-    "api/[...path].js": {
-      "maxDuration": 30
-    }
-  }
+  ]
 }
