@@ -26,7 +26,7 @@ This repository is a credible engineering demonstration, not a claim of full pro
 - Bounded retries apply to rate limits only; ambiguous write timeouts become `uncertain` and require reconciliation before replay.
 - Executions stranded in `running` by a process crash are failed after `STALE_EXECUTION_TIMEOUT_SECONDS` (15 minutes by default) on API/worker startup, so they can be retried explicitly.
 - Agent tasks stranded in `pending`/`running` by a broker outage or crash are requeued after `STALE_AGENT_TASK_TIMEOUT_SECONDS` (15 minutes by default) on API startup.
-- Git auto-connect is configured for the demo frontend; pushes to `main` trigger Vercel deployments.
+- Git auto-connect is configured for the `revenueopsagent` Vercel project; pushes to `main` trigger deployments.
 
 ## Scope not yet implemented
 

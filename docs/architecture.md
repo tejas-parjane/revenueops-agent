@@ -66,4 +66,4 @@ flowchart LR
 
 ## Deployment shape
 
-The frontend is served by Vercel with a same-origin rewrite for `/api/*`. The API service runs `alembic upgrade head` before startup. PostgreSQL and Redis are managed services. A Celery worker definition exists for queued dispatch; the demo environment currently runs without that worker deployed, so queued paths are better demonstrated locally with eager execution or Docker Compose.
+The frontend is served by the `revenueopsagent` Vercel project with a same-origin rewrite for `/api/*`. The API service runs `alembic upgrade head` before startup. PostgreSQL and Redis are managed services. A Celery worker definition exists for queued dispatch; the demo environment currently runs without that worker deployed, so queued paths are better demonstrated locally with eager execution or Docker Compose.

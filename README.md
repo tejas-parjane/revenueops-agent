@@ -24,7 +24,7 @@ RevenueOps Agent turns that ambiguous workflow into a reliable, reviewable syste
 
 ## 3. Demo
 
-- Live application: https://frontend-tejas-parjane.vercel.app/
+- Live application: https://revenueopsagent-tejas-parjane.vercel.app/
 - API documentation: https://revenueops-api-8iwn.onrender.com/docs
 - API base URL: https://revenueops-api-8iwn.onrender.com/api/v1
 
