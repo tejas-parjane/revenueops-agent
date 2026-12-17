@@ -120,6 +120,28 @@ def list_integrations(db: Session, organization_id: UUID) -> list[IntegrationSch
     return [_integration_schema(row) for row in rows]
 
 
+def seed_mock_integrations(db: Session, organization_id: UUID) -> list[Integration]:
+    """Create the default connected mock integrations for a workspace."""
+    created: list[Integration] = []
+    for provider, metadata in PROVIDER_METADATA.items():
+        integration = Integration(
+            organization_id=organization_id,
+            provider=provider,
+            external_account_id=f"mock-{provider}-{organization_id.hex[:8]}",
+            encrypted_credentials=encrypt_credentials(
+                {"mock": True, "mode": "mock", "connected_at": utcnow().isoformat()}
+            ),
+            connection_status="connected",
+            permissions=metadata["permissions"],
+            last_synced_at=None,
+            last_error=None,
+        )
+        db.add(integration)
+        created.append(integration)
+    db.flush()
+    return created
+
+
 def _upsert_integration(
     db: Session,
     organization_id: UUID,

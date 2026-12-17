@@ -29,8 +29,11 @@ export default function Settings() {
   const [role, setRole] = useState('member');
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [resetting, setResetting] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+
+  const isOwner = members.some((member) => member.user_id === user?.id && member.role === 'owner');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -67,6 +70,24 @@ export default function Settings() {
       setError(errorMessage(caught));
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function resetDemo() {
+    if (!window.confirm('Reset demo data? This clears all agent activity and restores the original seeded leads and mock integrations.')) return;
+    setResetting(true);
+    setError('');
+    setSuccess('');
+    try {
+      const result = await api.post<{ tasks_deleted: number; approvals_deleted: number; leads_seeded: number }>(
+        '/organizations/demo/reset',
+        { confirm: true },
+      );
+      setSuccess(`Demo data reset: ${result.tasks_deleted} tasks and ${result.approvals_deleted} approvals cleared, ${result.leads_seeded} leads restored.`);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setResetting(false);
     }
   }
 
@@ -191,6 +212,20 @@ export default function Settings() {
               <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">Theme preference is stored locally in this browser.</p>
             </div>
           </Card>
+
+          {isOwner ? (
+            <Card>
+              <CardHeader title="Demo data" description="Restore the original seeded workspace" />
+              <div className="space-y-3 p-4">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Clears agent tasks, approvals, executions, and lead changes, then restores the three mock integrations and six seeded leads.
+                </p>
+                <Button variant="danger" loading={resetting} onClick={() => void resetDemo()} className="w-full">
+                  Reset demo data
+                </Button>
+              </div>
+            </Card>
+          ) : null}
         </div>
       </div>
     </div>

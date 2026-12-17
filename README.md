@@ -33,7 +33,7 @@ Demo account:
 - Email: `admin@example.com`
 - Password: `password123`
 
-The demo workspace contains seeded sample data only. Fresh local deployments create their own workspace during registration.
+The demo workspace contains seeded sample data only. Fresh local deployments create their own workspace during registration. Owners can restore the original demo state from **Settings → Demo data → Reset demo data** (or `POST /api/v1/organizations/demo/reset` with `{"confirm": true}`).
 
 ## 4. Architecture
 
@@ -101,7 +101,7 @@ python -m ruff check .
 python -m pytest -q
 ```
 
-Verified result: `All checks passed!` and `39 passed, 1 skipped`. The skipped test is the opt-in live LLM evaluation.
+Verified result: `All checks passed!` and `41 passed, 1 skipped`. The skipped test is the opt-in live LLM evaluation.
 
 From `frontend/`:
 

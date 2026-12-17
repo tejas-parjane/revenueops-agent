@@ -4,7 +4,7 @@ This repository is a credible engineering demonstration, not a claim of full pro
 
 ## Demo data and integrations
 
-- The public demo uses seeded sample records in a non-production workspace.
+- The public demo uses seeded sample records in a non-production workspace. Owners can clear generated activity and restore the six seeded leads and three mock integrations from Settings → Demo data, or via `POST /api/v1/organizations/demo/reset` with `{"confirm": true}`.
 - `INTEGRATION_MODE=mock` is the default path and performs no external calls.
 - Live HubSpot, Gmail, and Google Sheets adapters are implemented, including OAuth URL generation, token exchange, refresh helpers, idempotency checks, and verification reads.
 - Live adapters are covered with fake HTTP tests only. No real provider account, OAuth grant, or external write was available during development.
@@ -26,7 +26,7 @@ This repository is a credible engineering demonstration, not a claim of full pro
 - Bounded retries apply to rate limits only; ambiguous write timeouts become `uncertain` and require reconciliation before replay.
 - Executions stranded in `running` by a process crash are failed after `STALE_EXECUTION_TIMEOUT_SECONDS` (15 minutes by default) on API/worker startup, so they can be retried explicitly.
 - Agent tasks stranded in `pending`/`running` by a broker outage or crash are requeued after `STALE_AGENT_TASK_TIMEOUT_SECONDS` (15 minutes by default) on API startup.
-- Git auto-connect is not configured for the demo frontend; deployments are managed explicitly.
+- Git auto-connect is configured for the demo frontend; pushes to `main` trigger Vercel deployments.
 
 ## Scope not yet implemented
 
@@ -42,3 +42,4 @@ This repository is a credible engineering demonstration, not a claim of full pro
 - Database migrations upgrade from base through `0001_initial` and `0002_oauth_and_execution_safety`.
 - Demo frontend and API health endpoints respond successfully.
 - The same-origin API proxy supports an end-to-end demo login request.
+- Pipeline investigations complete end to end through the Vercel proxy, producing findings, recommendations, and approvable actions.

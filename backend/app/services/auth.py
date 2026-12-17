@@ -2,10 +2,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.encryption import encrypt_credentials
 from app.core.security import create_access_token, hash_password, verify_password
-from app.core.time import utcnow
-from app.integrations.registry import PROVIDER_METADATA
 from app.models.entities import Integration, Organization, OrganizationMember, User
 from app.schemas.auth import LoginRequest, RegisterRequest, TokenResponse
 from app.services import audit
@@ -48,22 +45,7 @@ def register_user(db: Session, payload: RegisterRequest) -> TokenResponse:
         )
     )
 
-    for provider, metadata in PROVIDER_METADATA.items():
-        db.add(
-            Integration(
-                organization_id=organization.id,
-                provider=provider,
-                external_account_id=f"mock-{provider}-{organization.id.hex[:8]}",
-                encrypted_credentials=encrypt_credentials(
-                    {"mock": True, "mode": "mock", "connected_at": utcnow().isoformat()}
-                ),
-                connection_status="connected",
-                permissions=metadata["permissions"],
-                last_synced_at=None,
-                last_error=None,
-            )
-        )
-    db.flush()
+    integration_service.seed_mock_integrations(db, organization.id)
 
     audit.log_event(
         db,
