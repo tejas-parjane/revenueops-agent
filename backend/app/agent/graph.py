@@ -461,6 +461,7 @@ def persist(state: AgentState) -> dict[str, Any]:
     if not existing:
         now = utcnow()
         expires_at = now + timedelta(days=settings.approval_expiration_days)
+        recommendations = []
         for item in state.get("recommendations", []):
             action = item["proposed_action"]
             recommendation = Recommendation(
@@ -478,6 +479,12 @@ def persist(state: AgentState) -> dict[str, Any]:
                 created_at=now,
             )
             db.add(recommendation)
+            recommendations.append((recommendation, action))
+        # Insert parents first: without an ORM relationship, SQLAlchemy may
+        # batch approvals ahead of recommendations and violate the FK on
+        # PostgreSQL (SQLite does not enforce it by default).
+        db.flush()
+        for recommendation, action in recommendations:
             db.add(
                 Approval(
                     organization_id=state["organization_id"],

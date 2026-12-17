@@ -16,12 +16,22 @@ Path("revenueops_test.db").unlink(missing_ok=True)
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import event
 
 from app.core.security import hash_password
 from app.db.base import Base
 from app.db.session import SessionLocal, engine, get_db
 from app.main import app
 from app.models.entities import OrganizationMember, User
+
+
+@event.listens_for(engine, "connect")
+def enable_sqlite_foreign_keys(dbapi_connection, connection_record):
+    """Match production FK enforcement so ordering bugs surface in tests."""
+    cursor = dbapi_connection.cursor()
+    cursor.execute("PRAGMA foreign_keys=ON")
+    cursor.close()
+
 
 Base.metadata.create_all(bind=engine)
 

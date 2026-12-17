@@ -76,6 +76,20 @@ def test_approval_works_when_broker_is_unavailable(client, monkeypatch):
     assert execution["response_payload"]["verified"] is True
 
 
+def test_pipeline_persists_recommendations_before_approvals(client):
+    _, headers = register(client)
+    task = create_task(client, headers)
+    detail = client.get(f"/api/v1/agent/tasks/{task['id']}", headers=headers).json()
+
+    approvals = client.get("/api/v1/approvals", headers=headers).json()
+    assert detail["status"] == "completed"
+    assert len(detail["recommendations"]) >= 1
+    assert len(approvals) == len(detail["recommendations"])
+    assert {item["recommendation_id"] for item in approvals} == {
+        item["id"] for item in detail["recommendations"]
+    }
+
+
 def test_stale_agent_tasks_are_recovered_and_rerun(client):
     _, headers = register(client)
     task = create_task(client, headers)
