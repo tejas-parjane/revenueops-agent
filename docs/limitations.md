@@ -21,10 +21,11 @@ This repository is a credible engineering demonstration, not a claim of full pro
 
 - The API service runs `alembic upgrade head` before startup.
 - A Celery worker definition exists, but the demo Render free plan does not support deploying it.
-- Production uses `CELERY_TASK_ALWAYS_EAGER=false`, so queued executions require a running worker.
+- Production uses `CELERY_TASK_ALWAYS_EAGER=false`, so queued executions normally require a running worker. If the broker is unreachable, the API falls back to an inline background thread so requests still succeed and work is not stranded.
 - Local Docker Compose includes a worker and is the recommended way to demonstrate queued execution.
 - Bounded retries apply to rate limits only; ambiguous write timeouts become `uncertain` and require reconciliation before replay.
 - Executions stranded in `running` by a process crash are failed after `STALE_EXECUTION_TIMEOUT_SECONDS` (15 minutes by default) on API/worker startup, so they can be retried explicitly.
+- Agent tasks stranded in `pending`/`running` by a broker outage or crash are requeued after `STALE_AGENT_TASK_TIMEOUT_SECONDS` (15 minutes by default) on API startup.
 - Git auto-connect is not configured for the demo frontend; deployments are managed explicitly.
 
 ## Scope not yet implemented

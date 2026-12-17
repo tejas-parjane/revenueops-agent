@@ -1,8 +1,9 @@
+from datetime import timedelta
 from typing import Any
 from uuid import UUID
 
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.agent.graph import build_graph
@@ -19,6 +20,8 @@ from app.schemas.agent import (
 )
 from app.services import audit
 from app.workers.dispatch import dispatch_agent_task
+
+STALE_TASK_STATUSES = {"pending", "running"}
 
 
 def create_task(db: Session, organization_id: UUID, user_id: UUID, user_request: str) -> AgentTask:
@@ -152,14 +155,67 @@ def get_task_detail(db: Session, organization_id: UUID, task_id: UUID) -> AgentT
     )
 
 
+def recover_stale_tasks(
+    db: Session,
+    timeout_seconds: int | None = None,
+    dispatch: bool = True,
+) -> list[UUID]:
+    """Requeue agent tasks stranded by a broker outage or a process crash."""
+    timeout = timeout_seconds if timeout_seconds is not None else settings.stale_agent_task_timeout_seconds
+    cutoff = utcnow() - timedelta(seconds=timeout)
+    rows = db.scalars(
+        select(AgentTask).where(
+            AgentTask.status.in_(STALE_TASK_STATUSES),
+            AgentTask.created_at < cutoff,
+        )
+    ).all()
+    recovered: list[UUID] = []
+    for task in rows:
+        previous_status = task.status
+        task.status = "pending"
+        task.error = None
+        task.completed_at = None
+        db.add(
+            AgentTaskEvent(
+                organization_id=task.organization_id,
+                task_id=task.id,
+                step="recovered",
+                status="pending",
+                message="Agent task recovered and requeued.",
+                event_metadata={"from_status": previous_status},
+                created_at=utcnow(),
+            )
+        )
+        recovered.append(task.id)
+    if recovered:
+        db.commit()
+    if dispatch:
+        for task_id in recovered:
+            dispatch_agent_task(task_id)
+    return recovered
+
+
 def run_task_sync(task_id: str) -> None:
     db = SessionLocal()
     try:
-        task = db.scalar(select(AgentTask).where(AgentTask.id == UUID(task_id)))
-        if not task or task.status in {"completed", "failed", "running"}:
-            return
-        task.status = "running"
+        task_uuid = UUID(task_id)
+        # Claim atomically so a Celery delivery and an inline fallback cannot
+        # both execute the same task.
+        claimed = (
+            db.execute(
+                update(AgentTask)
+                .where(
+                    AgentTask.id == task_uuid,
+                    AgentTask.status.in_({"pending", "failed"}),
+                )
+                .values(status="running", error=None, completed_at=None)
+            ).rowcount
+            == 1
+        )
         db.commit()
+        if not claimed:
+            return
+        task = db.scalar(select(AgentTask).where(AgentTask.id == task_uuid))
         state: AgentState = {
             "db": db,
             "organization_id": task.organization_id,

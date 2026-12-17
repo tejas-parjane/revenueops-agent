@@ -8,6 +8,7 @@ from app.core.config import settings
 from app.core.logging import RequestContextMiddleware, configure_logging
 from app.db.base import Base
 from app.db.session import SessionLocal, engine
+from app.services.agent import recover_stale_tasks
 from app.services.execution import recover_stale_executions
 
 
@@ -17,6 +18,7 @@ async def lifespan(app: FastAPI):
         Base.metadata.create_all(bind=engine)
     with SessionLocal() as db:
         recover_stale_executions(db)
+        recover_stale_tasks(db)
     yield
 
 

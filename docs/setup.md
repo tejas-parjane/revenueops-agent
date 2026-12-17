@@ -50,6 +50,7 @@ Key variables:
 | `CELERY_TASK_ALWAYS_EAGER` | `true` runs tasks inline; `false` requires a worker |
 | `AUTO_CREATE_TABLES` | Development-only schema creation fallback |
 | `STALE_EXECUTION_TIMEOUT_SECONDS` | Age after which a `running` execution is failed and made retryable at startup (default 900) |
+| `STALE_AGENT_TASK_TIMEOUT_SECONDS` | Age after which a `pending`/`running` agent task is requeued at startup (default 900) |
 | `CORS_ORIGINS` | Allowed browser origins |
 | `INTEGRATION_MODE` | `mock`, `live`, or `auto` |
 | `AGENT_MODE` | `deterministic` or `llm` |
