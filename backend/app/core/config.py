@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     approval_expiration_days: int = 7
     execution_max_retries: int = 3
     execution_retry_delay_seconds: float = 0.5
+    stale_execution_timeout_seconds: int = 900
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     log_level: str = "INFO"
     integration_mode: str = "auto"

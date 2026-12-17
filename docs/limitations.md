@@ -24,6 +24,7 @@ This repository is a credible engineering demonstration, not a claim of full pro
 - Production uses `CELERY_TASK_ALWAYS_EAGER=false`, so queued executions require a running worker.
 - Local Docker Compose includes a worker and is the recommended way to demonstrate queued execution.
 - Bounded retries apply to rate limits only; ambiguous write timeouts become `uncertain` and require reconciliation before replay.
+- Executions stranded in `running` by a process crash are failed after `STALE_EXECUTION_TIMEOUT_SECONDS` (15 minutes by default) on API/worker startup, so they can be retried explicitly.
 - Git auto-connect is not configured for the demo frontend; deployments are managed explicitly.
 
 ## Scope not yet implemented

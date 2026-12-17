@@ -205,7 +205,10 @@ def complete_live_connection(db: Session, provider: str, state: str, code: str) 
         "expires_at": (utcnow() + timedelta(seconds=expires_in or 3600)).isoformat(),
         **tokens,
     }
-    external_account_id = f"oauth-{provider}-{oauth_state.state_hash[:12]}"
+    # One connected account per provider per organization. Deriving the id from
+    # the org (not the one-time OAuth state) makes reconnects update the existing
+    # integration instead of accumulating duplicate rows.
+    external_account_id = f"oauth-{provider}-{oauth_state.organization_id}"
     integration = _upsert_integration(
         db, oauth_state.organization_id, provider, external_account_id, credentials
     )

@@ -1,5 +1,6 @@
 import time
 from collections.abc import Callable
+from datetime import timedelta
 from typing import Any
 from uuid import UUID
 
@@ -92,6 +93,41 @@ def _claim_execution(db: Session, execution_id: UUID) -> bool:
     )
     db.commit()
     return result.rowcount == 1
+
+
+def recover_stale_executions(db: Session, timeout_seconds: int | None = None) -> list[UUID]:
+    """Fail executions stranded in `running` by a crash so they can be retried."""
+    timeout = timeout_seconds if timeout_seconds is not None else settings.stale_execution_timeout_seconds
+    cutoff = utcnow() - timedelta(seconds=timeout)
+    rows = db.scalars(
+        select(ActionExecution).where(
+            ActionExecution.status == "running",
+            ActionExecution.created_at < cutoff,
+        )
+    ).all()
+    recovered: list[UUID] = []
+    for execution in rows:
+        execution.status = "failed"
+        execution.error_message = "Execution was interrupted before completion"
+        execution.executed_at = utcnow()
+        recommendation = db.scalar(
+            select(Recommendation).where(Recommendation.id == execution.recommendation_id)
+        )
+        if recommendation and recommendation.status == "running":
+            recommendation.status = "failed"
+        audit.log_event(
+            db,
+            execution.organization_id,
+            None,
+            "action.recovered",
+            "action_execution",
+            execution.id,
+            {"from_status": "running"},
+        )
+        recovered.append(execution.id)
+    if recovered:
+        db.commit()
+    return recovered
 
 
 def _credentials(db: Session, integration: Integration) -> dict[str, Any]:

@@ -12,6 +12,7 @@ from app.models.entities import (
     Approval,
     Integration,
     Lead,
+    OrganizationMember,
     Recommendation,
     User,
 )
@@ -21,8 +22,12 @@ from app.services import pipeline
 
 
 def _user_map(db, organization_id: UUID) -> dict[str, str]:
+    # Membership, not the user's currently active org, decides who belongs to
+    # this workspace. Otherwise members who switched orgs show up as unknown.
     rows = db.scalars(
-        select(User).where(User.active_organization_id == organization_id)
+        select(User)
+        .join(OrganizationMember, OrganizationMember.user_id == User.id)
+        .where(OrganizationMember.organization_id == organization_id)
     ).all()
     return {str(user.id): user.full_name for user in rows}
 

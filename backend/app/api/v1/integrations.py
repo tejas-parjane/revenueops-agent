@@ -22,7 +22,9 @@ def list_integrations(context=Depends(get_org_context), db: Session = Depends(ge
 @router.get("/{provider}/connect", response_model=ConnectResponse)
 def connect_integration(
     provider: str,
-    context=Depends(get_org_context),
+    context: tuple[Organization, User, OrganizationMember] = Depends(
+        require_roles("owner", "admin", "manager")
+    ),
     db: Session = Depends(get_db),
 ):
     organization, user, _ = context

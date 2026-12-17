@@ -7,13 +7,16 @@ from app.api.v1.router import router
 from app.core.config import settings
 from app.core.logging import RequestContextMiddleware, configure_logging
 from app.db.base import Base
-from app.db.session import engine
+from app.db.session import SessionLocal, engine
+from app.services.execution import recover_stale_executions
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     if settings.auto_create_tables or settings.environment == "test":
         Base.metadata.create_all(bind=engine)
+    with SessionLocal() as db:
+        recover_stale_executions(db)
     yield
 
 

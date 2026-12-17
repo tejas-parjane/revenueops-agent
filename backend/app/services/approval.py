@@ -3,6 +3,7 @@ from uuid import UUID
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.hashing import action_hash
@@ -53,6 +54,7 @@ def _load_approval(
             Recommendation.organization_id == organization_id,
             Lead.organization_id == organization_id,
         )
+        .with_for_update()
     ).first()
     if not row:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Approval not found")
@@ -176,13 +178,6 @@ def approve(
     recommendation.status = "approved"
 
     idempotency_key = f"approval:{approval.id}:{new_hash}"
-    existing = db.scalar(
-        select(ActionExecution).where(ActionExecution.idempotency_key == idempotency_key)
-    )
-    if existing:
-        db.commit()
-        return ExecutionSchema.model_validate(existing)
-
     execution = ActionExecution(
         organization_id=organization_id,
         task_id=recommendation.task_id,
@@ -195,18 +190,29 @@ def approve(
         status="pending",
         created_at=utcnow(),
     )
-    db.add(execution)
-    db.flush()
-    audit.log_event(
-        db,
-        organization_id,
-        user_id,
-        "approval.granted",
-        "approval",
-        approval.id,
-        {"action_type": execution.action_type, "idempotency_key": idempotency_key},
-    )
-    db.commit()
+    try:
+        db.add(execution)
+        db.flush()
+        audit.log_event(
+            db,
+            organization_id,
+            user_id,
+            "approval.granted",
+            "approval",
+            approval.id,
+            {"action_type": execution.action_type, "idempotency_key": idempotency_key},
+        )
+        db.commit()
+    except IntegrityError:
+        # A concurrent approval won the race on the unique idempotency key.
+        # Return the execution it created instead of surfacing a 500.
+        db.rollback()
+        existing = db.scalar(
+            select(ActionExecution).where(ActionExecution.idempotency_key == idempotency_key)
+        )
+        if existing:
+            return ExecutionSchema.model_validate(existing)
+        raise
     db.refresh(execution)
     dispatch_execution(execution.id)
     db.refresh(execution)

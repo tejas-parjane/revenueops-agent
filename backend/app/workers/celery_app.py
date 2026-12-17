@@ -1,4 +1,5 @@
 from celery import Celery
+from celery.signals import worker_ready
 
 from app.core.config import settings
 
@@ -16,3 +17,13 @@ celery_app.conf.update(
     timezone="UTC",
     enable_utc=True,
 )
+
+
+@worker_ready.connect
+def recover_stale_executions_on_startup(**kwargs):
+    """Recover work abandoned by a worker crash before accepting new tasks."""
+    from app.db.session import SessionLocal
+    from app.services.execution import recover_stale_executions
+
+    with SessionLocal() as db:
+        recover_stale_executions(db)
