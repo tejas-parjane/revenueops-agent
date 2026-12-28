@@ -111,7 +111,7 @@ python -m ruff check .
 python -m pytest -q
 ```
 
-Verified result: `All checks passed!` and `41 passed, 1 skipped`. The skipped test is the opt-in live LLM evaluation.
+Verified result: `All checks passed!` and `46 passed, 1 skipped`. The skipped test is the opt-in live LLM evaluation.
 
 From `frontend/`:
 
