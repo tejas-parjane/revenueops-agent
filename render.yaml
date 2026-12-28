@@ -1,8 +1,7 @@
-databases:
-  - name: revenueops-db
-    plan: free
-    region: oregon
-
+# Render Blueprint for the API service.
+# DATABASE_URL points to a persistent PostgreSQL instance (e.g. Neon in us-west-2)
+# because Render's free PostgreSQL expires after 30 days and suspends the API.
+# Set DATABASE_URL and MIGRATION_DATABASE_URL in the Render dashboard (sync: false).
 services:
   - type: keyvalue
     name: revenueops-redis
@@ -22,9 +21,13 @@ services:
       - key: ENVIRONMENT
         value: production
       - key: DATABASE_URL
-        fromDatabase:
-          name: revenueops-db
-          property: connectionString
+        sync: false
+      - key: MIGRATION_DATABASE_URL
+        sync: false
+      - key: DEMO_AUTO_SEED
+        value: "true"
+      - key: DEMO_USER_EMAIL
+        value: admin@example.com
       - key: JWT_SECRET_KEY
         sync: false
       - key: TOKEN_ENCRYPTION_KEY
@@ -39,83 +42,13 @@ services:
           type: keyvalue
           name: revenueops-redis
           property: connectionString
+      # No Celery worker runs on the free tier, so run tasks inline on the API.
       - key: CELERY_TASK_ALWAYS_EAGER
-        value: "false"
+        value: "true"
       - key: AUTO_CREATE_TABLES
         value: "false"
       - key: CORS_ORIGINS
         sync: false
-      - key: LOG_LEVEL
-        value: INFO
-      - key: INTEGRATION_MODE
-        value: auto
-      - key: AGENT_MODE
-        value: deterministic
-      - key: LLM_API_KEY
-        sync: false
-      - key: LLM_BASE_URL
-        value: https://api.openai.com/v1
-      - key: LLM_MODEL
-        value: gpt-4o-mini
-      - key: LLM_TEMPERATURE
-        value: "0.1"
-      - key: LLM_TIMEOUT_SECONDS
-        value: "20"
-      - key: HUBSPOT_CLIENT_ID
-        sync: false
-      - key: HUBSPOT_CLIENT_SECRET
-        sync: false
-      - key: HUBSPOT_REDIRECT_URI
-        sync: false
-      - key: GMAIL_CLIENT_ID
-        sync: false
-      - key: GMAIL_CLIENT_SECRET
-        sync: false
-      - key: GMAIL_REDIRECT_URI
-        sync: false
-      - key: GOOGLE_SHEETS_CLIENT_ID
-        sync: false
-      - key: GOOGLE_SHEETS_CLIENT_SECRET
-        sync: false
-      - key: GOOGLE_SHEETS_REDIRECT_URI
-        sync: false
-      - key: GOOGLE_SHEETS_SPREADSHEET_ID
-        sync: false
-      - key: GOOGLE_SHEETS_RANGE
-        value: Pipeline!A:G
-
-  - type: worker
-    name: revenueops-worker
-    runtime: docker
-    plan: free
-    region: oregon
-    rootDir: backend
-    dockerCommand: celery -A app.workers.celery_app.celery_app worker --loglevel=info --queues=celery
-    envVars:
-      - key: ENVIRONMENT
-        value: production
-      - key: DATABASE_URL
-        fromDatabase:
-          name: revenueops-db
-          property: connectionString
-      - key: JWT_SECRET_KEY
-        sync: false
-      - key: TOKEN_ENCRYPTION_KEY
-        sync: false
-      - key: CELERY_BROKER_URL
-        fromService:
-          type: keyvalue
-          name: revenueops-redis
-          property: connectionString
-      - key: CELERY_RESULT_BACKEND
-        fromService:
-          type: keyvalue
-          name: revenueops-redis
-          property: connectionString
-      - key: CELERY_TASK_ALWAYS_EAGER
-        value: "false"
-      - key: AUTO_CREATE_TABLES
-        value: "false"
       - key: LOG_LEVEL
         value: INFO
       - key: INTEGRATION_MODE

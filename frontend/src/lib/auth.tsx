@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { UNAUTHORIZED_EVENT, api, clearToken, getToken, setToken } from './api';
+import { ApiError, UNAUTHORIZED_EVENT, api, clearToken, getToken, setToken } from './api';
+import { DEMO_EMAIL, DEMO_PASSWORD } from './demo';
 import type { AuthResponse, Organization, User } from '../types';
 
 interface RegisterInput {
@@ -14,6 +15,7 @@ interface AuthContextValue {
   organization: Organization | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
+  loginDemo: () => Promise<void>;
   register: (input: RegisterInput) => Promise<void>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
@@ -46,16 +48,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       try {
         const [me, org] = await Promise.all([
-          api.get<User>('/auth/me'),
-          api.get<Organization>('/organizations/current'),
+          api.get<User>('/auth/me', { timeoutMs: 20_000 }),
+          api.get<Organization>('/organizations/current', { timeoutMs: 20_000 }),
         ]);
         if (!cancelled) {
           setUser(me);
           setOrganization(org);
         }
-      } catch {
+      } catch (caught) {
         if (!cancelled) {
-          clearToken();
+          // Only discard the token when the server rejects it; transient wake-up
+          // timeouts keep it so the next login attempt can reuse or refresh it.
+          const isAuthError = caught instanceof ApiError && (caught.status === 401 || caught.status === 403);
+          if (isAuthError) clearToken();
           setUser(null);
           setOrganization(null);
         }
@@ -71,11 +76,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = useCallback(async (email: string, password: string) => {
-    const data = await api.post<AuthResponse>('/auth/login', { email, password });
+    const data = await api.post<AuthResponse>('/auth/login', { email, password }, { timeoutMs: 120_000 });
     setToken(data.access_token);
     setUser(data.user);
     setOrganization(data.organization);
   }, []);
+
+  const loginDemo = useCallback(async () => {
+    await login(DEMO_EMAIL, DEMO_PASSWORD);
+  }, [login]);
 
   const register = useCallback(async (input: RegisterInput) => {
     const data = await api.post<AuthResponse>('/auth/register', input);
@@ -104,7 +113,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, organization, loading, login, register, logout, refresh }}>
+    <AuthContext.Provider value={{ user, organization, loading, login, loginDemo, register, logout, refresh }}>
       {children}
     </AuthContext.Provider>
   );

@@ -42,6 +42,7 @@ export default function App() {
         </Route>
       </Route>
       <Route path="/login" element={<Login />} />
+      <Route path="/demo" element={<Navigate to="/login?demo=1" replace />} />
       <Route path="/register" element={<Register />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

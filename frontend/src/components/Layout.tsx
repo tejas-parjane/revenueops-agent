@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import DemoBanner from './DemoBanner';
 import { clearToken } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { cx } from '../lib/cx';
@@ -211,6 +212,7 @@ export default function Layout() {
         </header>
 
         <main className="mx-auto max-w-[1600px] p-4 lg:p-6">
+          <DemoBanner />
           <Outlet />
         </main>
       </div>

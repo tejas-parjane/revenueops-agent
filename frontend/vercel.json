@@ -4,8 +4,16 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
+      "source": "/api/health",
+      "destination": "https://revenueops-api-8iwn.onrender.com/health"
+    },
+    {
       "source": "/api/:path*",
       "destination": "https://revenueops-api-8iwn.onrender.com/api/:path*"
+    },
+    {
+      "source": "/((?!api/)[^.]*)",
+      "destination": "/index.html"
     }
   ]
 }

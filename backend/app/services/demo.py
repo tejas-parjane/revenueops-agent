@@ -4,6 +4,8 @@ from fastapi import HTTPException, status
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
+from app.core.security import hash_password, verify_password
 from app.models.entities import (
     ActionExecution,
     AgentTask,
@@ -13,11 +15,103 @@ from app.models.entities import (
     Integration,
     Lead,
     OAuthState,
+    Organization,
+    OrganizationMember,
     Recommendation,
+    User,
 )
 from app.schemas.organizations import DemoResetResult
 from app.services import audit
 from app.services import integration as integration_service
+
+
+def ensure_demo_account(db: Session) -> User:
+    """Idempotently provision the shared demo owner and seeded mock workspace.
+
+    Used at startup when DEMO_AUTO_SEED=true so a live demo stays testable even
+    after a fresh database is provisioned. Existing workspace activity is kept
+    unless the workspace has no integrations yet.
+    """
+    email = settings.demo_user_email.lower().strip()
+    user = db.scalar(select(User).where(User.email == email))
+
+    if user is None:
+        organization = Organization(name=settings.demo_organization_name)
+        db.add(organization)
+        db.flush()
+        user = User(
+            email=email,
+            password_hash=hash_password(settings.demo_user_password),
+            full_name="Demo Admin",
+            active_organization_id=organization.id,
+        )
+        db.add(user)
+        db.flush()
+        db.add(OrganizationMember(organization_id=organization.id, user_id=user.id, role="owner"))
+        db.commit()
+        db.refresh(user)
+    else:
+        organization_id = user.active_organization_id
+        if organization_id is None:
+            membership = db.scalar(
+                select(OrganizationMember)
+                .where(OrganizationMember.user_id == user.id)
+                .order_by(OrganizationMember.created_at)
+            )
+            if membership is None:
+                organization = Organization(name=settings.demo_organization_name)
+                db.add(organization)
+                db.flush()
+                db.add(OrganizationMember(organization_id=organization.id, user_id=user.id, role="owner"))
+                user.active_organization_id = organization.id
+            else:
+                organization_id = membership.organization_id
+                user.active_organization_id = organization_id
+                if membership.role != "owner":
+                    membership.role = "owner"
+        else:
+            membership = db.scalar(
+                select(OrganizationMember).where(
+                    OrganizationMember.organization_id == organization_id,
+                    OrganizationMember.user_id == user.id,
+                )
+            )
+            if membership is None:
+                db.add(OrganizationMember(organization_id=organization_id, user_id=user.id, role="owner"))
+            elif membership.role != "owner":
+                membership.role = "owner"
+        if not verify_password(settings.demo_user_password, user.password_hash):
+            user.password_hash = hash_password(settings.demo_user_password)
+        db.commit()
+        db.refresh(user)
+
+    organization_id = user.active_organization_id
+    if organization_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Demo user has no active organization",
+        )
+
+    has_integrations = db.scalar(
+        select(Integration.id).where(Integration.organization_id == organization_id).limit(1)
+    )
+    if not has_integrations:
+        integrations = integration_service.seed_mock_integrations(db, organization_id)
+        hubspot = next((row for row in integrations if row.provider == "hubspot"), None)
+        if hubspot is not None:
+            integration_service.sync_integration(db, hubspot, user.id)
+        audit.log_event(
+            db,
+            organization_id,
+            user.id,
+            "demo.auto_seeded",
+            "organization",
+            organization_id,
+            {"email": user.email},
+        )
+        db.commit()
+
+    return user
 
 
 def reset_demo_data(db: Session, organization_id: UUID, user_id: UUID) -> DemoResetResult:

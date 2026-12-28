@@ -43,6 +43,10 @@ Key variables:
 | --- | --- |
 | `ENVIRONMENT` | App environment name; production enables strict secret validation |
 | `DATABASE_URL` | SQLAlchemy database connection |
+| `MIGRATION_DATABASE_URL` | Optional direct database URL for Alembic migrations (defaults to `DATABASE_URL`) |
+| `DB_CONNECT_TIMEOUT_SECONDS` | PostgreSQL connection timeout in seconds (default 10) |
+| `DEMO_AUTO_SEED` | When `true`, idempotently create and seed the demo account at startup |
+| `DEMO_USER_EMAIL`, `DEMO_USER_PASSWORD` | Credentials for the auto-seeded demo account |
 | `JWT_SECRET_KEY` | Access token signing secret |
 | `TOKEN_ENCRYPTION_KEY` | Encryption key for stored provider tokens |
 | `CELERY_BROKER_URL` | Celery broker connection |
@@ -140,4 +144,4 @@ Expected Sheets columns are normalized to lower snake case: `external_id`, `name
 
 ## Deployment notes
 
-The API container runs `alembic upgrade head` before starting. The frontend deployment should serve the static Vite build and rewrite `/api/*` to the API origin so browser requests remain same-origin. A worker process is required when `CELERY_TASK_ALWAYS_EAGER=false`.
+The API container retries `alembic upgrade head` (up to 5 attempts) before starting. Use a persistent PostgreSQL database (for example Neon in the same region as Render) because Render's free PostgreSQL expires after 30 days. The frontend deployment should serve the static Vite build, rewrite `/api/*` to the API origin so browser requests remain same-origin, and rewrite non-file, non-API paths to `/index.html` so deep links such as `/login` and `/demo` resolve. Set `DEMO_AUTO_SEED=true` to guarantee the demo account exists after a fresh database is provisioned. A worker process is required when `CELERY_TASK_ALWAYS_EAGER=false`; the live Render demo sets `CELERY_TASK_ALWAYS_EAGER=true` because no worker service runs there.

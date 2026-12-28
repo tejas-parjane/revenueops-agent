@@ -1,3 +1,4 @@
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -9,7 +10,10 @@ from app.core.logging import RequestContextMiddleware, configure_logging
 from app.db.base import Base
 from app.db.session import SessionLocal, engine
 from app.services.agent import recover_stale_tasks
+from app.services.demo import ensure_demo_account
 from app.services.execution import recover_stale_executions
+
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -19,6 +23,12 @@ async def lifespan(app: FastAPI):
     with SessionLocal() as db:
         recover_stale_executions(db)
         recover_stale_tasks(db)
+        if settings.demo_auto_seed:
+            try:
+                ensure_demo_account(db)
+            except Exception:
+                db.rollback()
+                logger.exception("Demo account auto-seed failed")
     yield
 
 
